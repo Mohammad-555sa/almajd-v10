@@ -225,3 +225,17 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold);padding:0;c
 .arrow-action:not(:disabled):hover{transform:translateY(-1px);filter:brightness(1.08)}
 .cancel-parent-request{margin:8px auto 0}
 .leave-card{margin:12px 0;padding:18px;border-inline-start:4px solid var(--gold)}
+
+/* Duty roster: keep the weekday cards in an explicit responsive grid (Sun–Thu). */
+.duty-group{margin:22px 0 30px}
+.duty-group>.sec{margin-bottom:12px}
+.duty-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:14px;align-items:stretch}
+.duty-days>.card{min-width:0;display:flex;flex-direction:column;gap:10px;padding:17px;border:1px solid rgba(212,175,55,.3);background:linear-gradient(155deg,rgba(255,255,255,.09),rgba(255,255,255,.045));border-radius:18px}
+.duty-days>.card h3{font-size:1.12rem;color:var(--gold2);padding-bottom:8px;border-bottom:1px solid rgba(212,175,55,.22)}
+.duty-days>.card label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+.duty-days>.card select{width:100%;min-height:112px}
+.duty-days>.card .btns{display:flex;flex-wrap:wrap;gap:8px}
+.duty-days>.card details{border-top:1px solid rgba(255,255,255,.12);padding-top:9px}
+.duty-days>.card details summary{cursor:pointer;color:var(--gold2);font-weight:700}
+.duty-group .duty-days{direction:rtl}
+@media(max-width:600px){.duty-days{grid-template-columns:1fr}.duty-days>.card .btns>*{max-width:100%}}

@@ -54,6 +54,7 @@ const PERMS = [
   ['removeCall', 'حذف طلب الاستدعاء من السبورة'],
   ['cancelRequest', 'إلغاء ولي الأمر لطلب أنا قادم قبل بدء الإرسال'],
   ['leaveCreate', 'إنشاء طلب استئذان طالب'],
+  ['leaveCancel', 'إلغاء ولي الأمر لطلب استئذان بانتظار المراجعة'],
   ['leaveView', 'عرض طلبات الاستئذان'],
   ['leaveReview', 'اعتماد أو رفض الاستئذان'],
   ['leaveExit', 'تسجيل خروج الطالب المستأذن'],
@@ -64,6 +65,7 @@ const PERMS = [
   ['whatsappParent', 'فتح واتساب برسالة جاهزة'],
   ['quickReply', 'إرسال رد داخلي جاهز لولي الأمر'],
   ['notifyDelay', 'إرسال تذكير التأخير لولي الأمر'],
+  ['delayReply', 'الرد على بلاغات تأخير ولي الأمر'],
   ['broadcast', 'إرسال إعلان جماعي داخل الموقع'],
   ['resolveDelay', 'معالجة بلاغات التأخير'],
   ['prayer', 'تشغيل وحدة استدعاء الصلاة']
@@ -71,7 +73,7 @@ const PERMS = [
 const ST = { sent: 'بانتظار الطالب', onway: 'الطالب في الطريق', delivered: 'تم التسليم', rejected: 'مرفوض', unfinished: 'لم يكتمل' };
 const TABS = [['home', 'نظرة عامة', 'dash'], ['reqs', 'الطلبات', 'list'], ['stu', 'الطلاب', 'cap'], ['par', 'أولياء الأمور', 'users'],
   ['tea', 'المعلمون', 'book'], ['scr', 'الشاشات', 'screen'], ['cls', 'الفصول', 'school'], ['acc', 'الحسابات والدخول', 'key'],
-  ['photos', 'الصور المتحركة', 'image'], ['sound', 'الأصوات والنطق', 'bell'], ['comm', 'التواصل والتنبيهات', 'bell'], ['prayer', 'استدعاء الصلاة', 'bell'], ['bus', 'بوابة الباصات', 'bus'], ['perm', 'الصلاحيات', 'sliders'], ['leave', 'بوابة الاستئذان', 'key'], ['duty', 'بوابة المناوبين', 'users'], ['bellsoon', 'الجرس الناطق المدرسي - قريبًا', 'bell'], ['close', 'تقفيل اليوم', 'folder']];
+  ['photos', 'الصور المتحركة', 'image'], ['sound', 'الأصوات والنطق', 'bell'], ['comm', 'التواصل والتنبيهات', 'bell'], ['prayer', 'استدعاء الصلاة', 'bell'], ['bus', 'بوابة الباصات', 'bus'], ['perm', 'الصلاحيات', 'sliders'], ['leave', 'بوابة الاستئذان', 'key'], ['absence', 'بوابة الغياب - قريبًا', 'clock'], ['duty', 'بوابة المناوبين', 'users'], ['bellsoon', 'الجرس الناطق المدرسي - قريبًا', 'bell'], ['close', 'تقفيل اليوم', 'folder']];
 
 function makeDefault() {
   const A = (id, user, pass, role, name, x = {}) => ({ id, user, pass, role, name, phone: '', cls: '', idNo: '', ...x });
@@ -99,10 +101,15 @@ function makeDefault() {
       { id: 's5', name: 'عمر سعد القحطاني', idNo: '1100000005', cls: 'الأول ب', parent: 'p3' },
       { id: 's6', name: 'تركي سعد القحطاني', idNo: '1100000006', cls: 'الثاني أ', parent: 'p3' }
     ],
-    pending: [], parentSignupRequests: [], requests: [], history: [], messages: [], delayNotices: [], dutyRoster: {},
+    pending: [], parentSignupRequests: [], requests: [], history: [], messages: [], delayNotices: [], dutyRoster: {}, dutyMessages: [],
     photos: [{ id: 'd1', src: 'students.jpg', t: 'الطلاب عند البوابة' }, { id: 'd2', src: 'classroom.jpg', t: 'الفصل والشاشة الذكية' }, { id: 'd3', src: 'gate.jpg', t: 'المراقب عند البوابة' }],
     settings: {
-      customRoles: [], customRoleAccounts: {},
+      customRoles: [], customRoleAccounts: {}, userPermOverrides: {},
+      delayReplyTexts: [
+        'تم استلام إشعار التأخر. لا تقلق، ابنكم بأمان وتحت إشراف ومتابعة فريق المناوبة داخل المدرسة. توصلون بالسلامة، وبانتظاركم عند البوابة.',
+        'استلام رسالتكم. سلامة أبنائنا أولويتنا القصوى في مدارس المجد الجديد، وابنكم في رعاية المعلمين المناوبين ولا يخرج أي طالب إلا بتسليم موثق ومباشر. خذوا وقتكم في الطريق وتوصلون بالسلامة.',
+        'تم استلام إشعار التأخر. نطمئنكم بأن ابنكم بخير وفي أمان تام داخل المدرسة مع المشرف المناوب، ونرجو التكرم بالوصول في أقرب وقت نظراً لانتهاء فترة المناوبة المسائية قريباً، مع خالص الشكر لتعاونكم وحرصكم.'
+      ],
       delayMin: 5, warnMin: 3, slideSec: 6, alertSound: true, alertVoice: false,
       volume: 80, soundNew: 'b_chime', soundStatus: 'b_simple',
       voiceName: '', voiceRate: 0.92, voicePitch: 1, voiceRepeat: 1,
@@ -111,12 +118,13 @@ function makeDefault() {
       tplParent: '{name}: {status}',
       quickMessages: true, broadcastEnabled: true, delayNoticesEnabled: true,
       reminderEnabled: false, reminderTime: '12:30', reminderLeadMin: 10,
+      dutyAutoEnabled: false, dutyMorningTime: '06:30', dutyReminderLeadMin: 15, lastDutyAutoKeys: [],
       tplOnwayParent: 'السلام عليكم، تم إرسال الطالب {name} من فصل {cls} إلى بوابة الانصراف. (مدارس المجد الجديد الأهلية)',
       tplLateParent: 'السلام عليكم، انتهى وقت الانصراف ولم يتم استلام الطالب {name} بعد. نرجو التوجه للبوابة. (مدارس المجد الجديد الأهلية)',
       prayer: { enabled: false, autoStart: true, startTime: '12:00', endTime: '13:00', prepMin: 2, intervalMin: 2, batchGapMin: 4, soundId: 'b_soft', voiceEnabled: true, callText: 'حان الآن موعد نزول فصل {cls} بصحبة المعلم {teacher} إلى الوضوء والمصلى', dua: 'اللهم أعنّا على ذكرك وشكرك وحسن عبادتك', plan: [] }
     },
     perms: {
-      parent: on('request', 'addChild'),
+      parent: on('request', 'addChild', 'leaveCancel'),
       teacher: on('view', 'send', 'switchClass', 'callParent', 'whatsappParent', 'quickReply', 'notifyDelay', 'prayer'),
       screen: on('view', 'send', 'switchClass', 'prayer'),
       supervisor: on('view', 'deliver', 'callParent', 'whatsappParent', 'quickReply', 'notifyDelay', 'prayer'),
@@ -172,11 +180,29 @@ const acc = id => state.accounts.find(a => a.id === id);
 const par = id => acc(id) || { name: '—' };
 const stu = id => state.students.find(s => s.id === id) || { name: 'طالب محذوف', cls: '—', parent: '' };
 let prayerAccessUser='', prayerAccess=null;
-const can = (role, k) => { if (role === 'admin') return true; const active = me(); if (k === 'prayer' && active && active.role === role && active.id === prayerAccessUser && prayerAccess !== null) return prayerAccess; const custom = active && active.role === role && active.customRole && (state.settings.customRoles || []).find(x => x.id === active.customRole); return custom ? !!custom.permissions?.[k] : !!(state.perms[role] && state.perms[role][k]); };
+function canForAccount(account, k) {
+  if (!account || account.role === 'admin') return !!account && account.role === 'admin';
+  const overrides = state.settings.userPermOverrides || {}, personal = overrides[account.id];
+  if (personal && Object.prototype.hasOwnProperty.call(personal, k)) return !!personal[k];
+  const custom = account.customRole && (state.settings.customRoles || []).find(x => x.id === account.customRole);
+  return custom ? !!custom.permissions?.[k] : !!(state.perms[account.role] && state.perms[account.role][k]);
+}
+const can = (role, k) => {
+  if (role === 'admin') return true;
+  const active = me();
+  if (k === 'prayer' && active && active.role === role && active.id === prayerAccessUser && prayerAccess !== null) return prayerAccess;
+  if (active && active.role === role) return canForAccount(active, k);
+  return !!(state.perms[role] && state.perms[role][k]);
+};
 const isActive = r => r.status === 'sent' || r.status === 'onway';
 const late = r => isActive(r) && (Date.now() - r.t) / 60000 >= state.settings.delayMin;
 const phoneIntl = value => { let d = norm(value); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('05')) d = '966' + d.slice(1); else if (d.startsWith('5') && d.length === 9) d = '966' + d; return d; };
 const QUICK_REPLIES = ['ابنك يستعد للنزول الآن', 'يرجى التوجه إلى بوابة الانصراف', 'يرجى مراجعة إدارة المدرسة'];
+const DUTY_TEMPLATES = [
+  'زميلنا العزيز، حسب جدول المناوبة، لديكم اليوم إشراف الطلعة عند [الموقع]. كتب الله أجركم، وبارك في جهودكم.',
+  'أستاذنا الفاضل، اقترب موعد خروج الطلاب، نأمل تواجدكم في [الموقع] بعد قليل لضمان انصراف آمن ومنظم.',
+  'شكراً من القلب: انتهى إشراف الطلعة لهذا اليوم بنجاح وتنظيم رائع بجهودكم. دمتم سنداً وعوناً لأبنائنا الطلاب.'
+];
 function parentCommsButtons(s, role, kind) {
   const p = par(s.parent), phone = phoneIntl(p.phone), out = [];
   if (phone && can(role, 'callParent')) out.push(`<a class="ghost sm" href="tel:+${phone}">اتصال</a>`);
@@ -187,6 +213,17 @@ function parentCommsButtons(s, role, kind) {
   }
   if (can(role, 'quickReply') && state.settings.quickMessages) QUICK_REPLIES.forEach((_, i) => out.push(`<button class="ghost sm" data-act="quickReply" data-id="${esc(s.parent)}" data-sid="${esc(s.id)}" data-reply="${i}">رد ${i + 1}</button>`));
   return out.join('');
+}
+function maybeDutyMessages(){
+  const admin=me();if(!admin||admin.role!=='admin'||!state.settings.dutyAutoEnabled)return;
+  const now=new Date(),parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit',weekday:'long',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).reduce((o,x)=>(o[x.type]=x.value,o),{});
+  const day=new Intl.DateTimeFormat('ar-SA',{timeZone:'Asia/Riyadh',weekday:'long'}).format(now), minute=+parts.hour*60+(+parts.minute), date=`${parts.year}-${parts.month}-${parts.day}`;
+  const exit=(state.settings.reminderTime||'12:30').split(':').map(Number), exitMin=(exit[0]||0)*60+(exit[1]||0), morning=(state.settings.dutyMorningTime||'06:30').split(':').map(Number), morningMin=(morning[0]||0)*60+(morning[1]||0), secondMin=exitMin-(+state.settings.dutyReminderLeadMin||15);
+  const done=new Set(state.settings.lastDutyAutoKeys||[]);let changed=false;
+  for(const [group,roster] of Object.entries(state.dutyRoster||{})){const d=roster?.[day],to=d?.users||[];if(!to.length)continue;
+    [[0,morningMin],[1,secondMin]].forEach(([idx,target])=>{const key=`${date}:${group}:${idx}`;if(done.has(key)||minute<target||minute>target+1)return;const text=DUTY_TEMPLATES[idx].replace('[الموقع]',d.location||'موقع المناوبة');state.dutyMessages=state.dutyMessages||[];state.dutyMessages.push({id:uid(),kind:'dutyNotice',title:idx===0?'تكليف مناوبة اليوم':'تنبيه قرب موعد الطلعة',text,to,from:admin.id,t:Date.now(),automatic:true});done.add(key);changed=true;});
+  }
+  if(changed){state.settings.lastDutyAutoKeys=[...done].slice(-100);save(true);render();}
 }
 function maybeReminder() {
   const st = state.settings, a = me(); if (!a || a.role !== 'admin' || !st.reminderEnabled || !st.reminderTime) return;
@@ -719,7 +756,7 @@ async function loadCloudState(currentRole) {
   }
   const base = makeDefault();
   base.accounts = (profiles || []).map(p => ({ id:p.id, user:p.username, name:p.display_name, role:p.role, phone:p.phone || '', idNo:p.id_no || '', cls:p.class_name || '', classes:p.class_names || [], band:p.teaching_band || '' }));
-  base.students=[]; base.requests=[]; base.pending=[]; base.parentSignupRequests=parentSignupRequests; base.history=[]; base.messages=[]; base.delayNotices=[]; base.classes=[]; base.dutyRoster={};
+  base.students=[]; base.requests=[]; base.pending=[]; base.parentSignupRequests=parentSignupRequests; base.history=[]; base.messages=[]; base.delayNotices=[]; base.classes=[]; base.dutyRoster={}; base.dutyMessages=[];
   base.photos = makeDefault().photos;
   cloudBaseline = new Map((rows || []).map(x => [x.id, x]));
   const studentPhotos = [];
@@ -732,11 +769,16 @@ async function loadCloudState(currentRole) {
     else if (row.record_type === 'history') base.history.push(p);
     else if (row.record_type === 'message') base.messages.push(p);
     else if (row.record_type === 'delay_notice') base.delayNotices.push(p);
-    else if (row.record_type === 'duty_schedule') base.dutyRoster = p.roster || {};
+    else if (row.record_type === 'duty_schedule') { base.dutyRoster = p.roster || {}; base.dutyMessages = p.messages || []; }
     else if (row.record_type === 'class') base.classes.push(p.name || p);
     else if (row.record_type === 'settings') {
       if (String(row.id || '').startsWith('settings:prayer:')) base.messages.push(p);
-      else base.settings = Object.assign(base.settings, p.settings || {});
+      else if (row.id === 'settings:permissions') {
+        base.settings.customRoles = p.customRoles || [];
+        base.settings.customRoleAccounts = p.customRoleAccounts || {};
+        base.settings.userPermOverrides = p.userPermOverrides || {};
+        base.settings.delayReplyTexts = Array.isArray(p.delayReplyTexts) && p.delayReplyTexts.length===3 ? p.delayReplyTexts : base.settings.delayReplyTexts;
+      } else base.settings = Object.assign(base.settings, p.settings || {});
       Object.entries(p.perms || {}).forEach(([role, values]) => { base.perms[role] = Object.assign(base.perms[role] || {}, values || {}); });
       base.photos = p.photos || base.photos;
     }
@@ -757,8 +799,14 @@ function cloudRowsFromState() {
   state.messages.forEach(m => { const linked = state.students.find(s => s.id === m.sid) || state.students.find(s => s.parent === (m.parent || (m.parents && m.parents[0]))), old=cloudBaseline.get(`message:${m.id}`); add('message',m.id,m,m.parent || (m.parents && m.parents[0]) || (old&&old.parent_id),linked ? linked.cls : (old&&old.class_name)); });
   state.delayNotices.forEach(n => { const s=state.students.find(x=>x.id===n.sid), old=cloudBaseline.get(`delay_notice:${n.id}`); add('delay_notice',n.id,n,n.parent || (s&&s.parent) || (old&&old.parent_id),(s&&s.cls) || (old&&old.class_name)); });
   if (role === 'admin' || role === 'teacher' || role === 'screen' || role === 'parent') state.classes.forEach(name => add('class',encodeURIComponent(name),{name},'',name));
-  if (role === 'admin') { add('settings','main',{settings:state.settings,perms:state.perms,photos:state.photos}); add('duty_schedule','main',{roster:state.dutyRoster||{}}); }
-  else { const oldDuty=cloudBaseline.get('duty_schedule:main'); if(oldDuty)byId.set('duty_schedule:main',oldDuty); }
+  if (role === 'admin') {
+    add('settings','main',{settings:state.settings,perms:state.perms,photos:state.photos});
+    add('settings','permissions',{perms:state.perms,customRoles:state.settings.customRoles||[],customRoleAccounts:state.settings.customRoleAccounts||{},userPermOverrides:state.settings.userPermOverrides||{},delayReplyTexts:state.settings.delayReplyTexts||[]});
+    add('duty_schedule','main',{roster:state.dutyRoster||{},messages:state.dutyMessages||[]});
+  } else {
+    const oldDuty=cloudBaseline.get('duty_schedule:main'); if(oldDuty)byId.set('duty_schedule:main',{...oldDuty,payload:{...(oldDuty.payload||{}),messages:state.dutyMessages||[]}});
+    const oldPerms=cloudBaseline.get('settings:permissions'); if(oldPerms)byId.set('settings:permissions',oldPerms);
+  }
   return byId;
 }
 function queueCloudSave() {
@@ -819,8 +867,9 @@ function parentView(a) {
   const mine = new Set(kids.map(k => k.id));
   const hist = state.requests.filter(r => mine.has(r.sid) && !isActive(r)).sort((x, y) => y.t - x.t).slice(0, 6);
   const pend = state.pending.filter(x => x.parent === a.id);
-  const messages = state.messages.filter(m => m.kind !== 'leaveRequest' && (m.parent === a.id || (m.parents || []).includes(a.id))).sort((x, y) => y.t - x.t).slice(0, 20);
+  const messages = state.messages.filter(m => m.kind !== 'leaveRequest' && (m.parent === a.id || (m.parents || []).includes(a.id))).sort((x, y) => y.t - x.t);
   const notices = kids.flatMap(k => state.delayNotices.filter(n => n.sid === k.id && n.parent === a.id && !n.done));
+  const leaveRowsForParent=state.messages.filter(m=>m.kind==='leaveRequest'&&m.parent===a.id).sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));
   const delayButtons = state.settings.delayNoticesEnabled ? `<h2 class="sec">إبلاغ المدرسة عن تأخير الاستلام</h2><div class="btns">${kids.map(k => `<div class="card"><b>${esc(k.name)}</b><div class="btns">${[10,20,0].map(n => `<button class="ghost sm" data-act="delayNotice" data-id="${k.id}" data-min="${n}">${n ? `سأتأخر ${n} دقيقة` : 'تأخير طارئ'}</button>`).join('')}</div></div>`).join('') || '<div class="empty">اربط أبناءك أولاً</div>'}</div>` : '';
   const add = can('parent', 'addChild') ? `<h2 class="sec">إضافة أو ربط ابن</h2><div class="card form"><input id="cn" placeholder="اسم الطالب، عند إضافته لأول مرة"><input id="ci" placeholder="رقم هوية الطالب" inputmode="numeric" maxlength="10" dir="ltr"><select id="cc"><option value="">الفصل، عند إضافته لأول مرة</option>${clsOpts()}</select><button class="gold" data-act="addChild">${ico('userplus')} إرسال طلب الربط</button><p class="note">لربط طالب مسجل، يكفي رقم هويته؛ أما الطالب الجديد فأدخل اسمه وفصله أيضاً.</p></div>` : '';
   return header(`أهلاً ${esc(a.name)}`, 'مدارس المجد الجديد الأهلية', a) + `<div class="wrap">
@@ -830,6 +879,7 @@ function parentView(a) {
   ${delayButtons}
   ${notices.length ? `<div class="card"><b>إشعارات التأخير المرسلة</b>${notices.map(n => `<p>${esc(stu(n.sid).name)}: ${n.min ? `تأخير ${n.min} دقيقة` : 'تأخير طارئ'} — ${time(n.t)}</p>`).join('')}</div>` : ''}
   ${messages.length ? `<h2 class="sec">رسائل المدرسة</h2><div class="hist">${messages.map(m => `<div><span><b>${esc(m.title)}</b><br>${esc(m.text)}</span><small>${time(m.t)}</small></div>`).join('')}</div>` : ''}
+  ${leaveRowsForParent.length ? `<h2 class="sec">طلبات الاستئذان</h2><div class="hist">${leaveRowsForParent.map(x=>`<div><span><b>${esc(stu(x.sid).name)}</b> — ${leaveStatusLabel(x.status)}${x.rejectionReason?`<br>سبب الرفض: ${esc(x.rejectionReason)}`:''}</span>${x.status==='pending'&&can('parent','leaveCancel')?`<button class="danger sm" data-act="leaveParentCancel" data-id="${esc(x.id)}">إلغاء الطلب</button>`:''}</div>`).join('')}</div>`:''}
   ${add}
   <h2 class="sec">آخر العمليات</h2><div class="hist">${hist.map(r => `<div><span>${esc(stu(r.sid).name)}</span><span class="chip ${r.status}">${ST[r.status]} - ${time(r.t)}</span></div>`).join('') || '<div class="empty">لا توجد عمليات سابقة</div>'}</div></div>`;
 }
@@ -1030,6 +1080,27 @@ async function prayerScheduleTick() {
   else if(data&&typeof data.canPrayer==='boolean'){const changed=prayerAccessUser!==u.id||prayerAccess!==data.canPrayer;prayerAccessUser=u.id;prayerAccess=data.canPrayer;const recordsChanged=applyPrayerRows(data.prayerRows||[]);if(changed||recordsChanged)render();}
 }
 
+function delayNoticeActions(n, role) {
+  const buttons=[];
+  const texts=(state.settings.delayReplyTexts||[]).slice(0,3);
+  if(!n.archived&&!n.cancelled&&!n.done&&can(role,'delayReply')){
+    texts.forEach((text,i)=>buttons.push(`<button class="ghost sm" title="${esc(text)}" data-act="delayReply" data-id="${esc(n.id)}" data-reply="${i}">رد ${i+1}</button>`));
+    buttons.push(`<button class="ghost sm" data-act="delayReply" data-id="${esc(n.id)}" data-reply="custom">كتابة رد</button>`);
+  }
+  if(!n.read&&!n.archived&&!n.cancelled&&(can(role,'resolveDelay')||can(role,'delayReply')))buttons.push(`<button class="ghost sm" data-act="markDelayRead" data-id="${esc(n.id)}">تمت القراءة</button>`);
+  if(role==='admin'&&!n.archived&&!n.cancelled)buttons.push(`<button class="danger sm" data-act="cancelDelay" data-id="${esc(n.id)}">إلغاء البلاغ</button>`);
+  return `<div class="btns">${buttons.join('')}</div>`;
+}
+function delayNoticeLabel(n){return n.cancelled?'ملغى من الإدارة':n.archived?'مؤرشف':n.read?'تمت القراءة':'جديد';}
+function delayDayExportAndArchive(){
+  if(me()?.role!=='admin')return;
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const today=state.delayNotices.filter(n=>!n.archived&&new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(n.t))===day);
+  const rows=today.map(n=>[stu(n.sid).name,par(n.parent).name,n.min?`${n.min} دقيقة`:'تأخير طارئ',new Date(n.t).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}),delayNoticeLabel(n),n.replyText||'—',acc(n.replyBy)?.name||'—',n.replyAt?new Date(n.replyAt).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}):'—',n.cancelledBy?acc(n.cancelledBy)?.name||'الإدارة':'—']);
+  XL.save('بلاغات-التأخير-'+day,[{name:'بلاغات اليوم',freeze:true,widths:[24,24,18,25,18,60,24,25,24],rows:[['الطالب','ولي الأمر','مدة التأخير','وقت البلاغ','الحالة','نص الرد','الموظف الذي رد','وقت الرد','من ألغى البلاغ'],...rows]}]);
+  today.forEach(n=>{n.archived=true;n.archivedAt=Date.now();n.archivedBy=me()?.id;});save();render();
+}
+
 function classView(a) {
   const role = a.role, cls = a.cls, isScr = role === 'screen', canSw = can(role, 'switchClass');
   const assigned = isScr && a.classes && a.classes.length ? a.classes : (cls ? [cls] : []);
@@ -1037,6 +1108,8 @@ function classView(a) {
   const reqs = state.requests.filter(r => assigned.includes(stu(r.sid).cls) && isActive(r)).sort((x, y) => x.t - y.t);
   const kids = state.students.filter(s => assigned.includes(s.cls));
   const body = !assigned.length ? '<div class="empty">لم يتم تحديد فصل لهذا الحساب. اختر الفصول من الإدارة.</div>' : !can(role, 'view') ? noView : reqs.length ? reqs.map(r => reqCard(r, role)).join('') : '<div class="empty">لا توجد طلبات استدعاء حالياً</div>';
+  const delayRows=state.delayNotices.filter(n=>!n.archived&&!n.cancelled&&assigned.includes(stu(n.sid).cls)).sort((x,y)=>y.t-x.t);
+  const delayPanel=(can(role,'delayReply')||can(role,'resolveDelay'))?`<h2 class="sec">بلاغات تأخير أولياء الأمور</h2><div class="hist">${delayRows.map(n=>`<div><span><b>${esc(stu(n.sid).name)}</b> — ${n.min?`سيتأخر ${n.min} دقيقة`:'تأخير طارئ'} · ${time(n.t)} <small>${delayNoticeLabel(n)}</small></span>${delayNoticeActions(n,role)}</div>`).join('')||'<div class="empty">لا توجد بلاغات تأخير لفصولك.</div>'}</div>`:'';
   const shown = assigned.join('، ');
   const chooser = isScr
     ? clsBox('me', assigned, canSw)
@@ -1044,7 +1117,7 @@ function classView(a) {
   const sw = `<div class="switch card"><span class="sw-i">${ico('school')}</span><div><b>${isScr ? 'الفصول المعروضة' : 'الفصل الحالي'}${shown ? ': ' + esc(shown) : ''}</b><small>${isScr ? 'يمكن اختيار أكثر من فصل لهذه الشاشة' : canSw ? 'يمكنك نقل حسابك إلى فصل آخر' : 'تغيير الفصل من صلاحيات الإدارة'}</small></div>${chooser}</div>`;
   return header(isScr ? 'شاشة الفصل' : 'لوحة المعلم', esc(isScr ? (shown || 'بدون فصل') : (cls || 'بدون فصل')), a) +
   `<div class="wrap${isScr ? ' xl' : ''}">${isScr ? banner('students.jpg', 'إلى اللقاء، وغداً نلتقي بإذن الله', 'انصراف آمن ومنظّم') : banner('classroom.jpg', 'أهلاً ' + esc(a.name), 'متابعة طلبات الاستدعاء لفصلك لحظة بلحظة', 'sh')}
-  ${sw}${role === 'teacher' ? prayerTeacherCard(cls) : ''}<h2 class="sec">الطلبات الواردة</h2><div class="list">${body}</div>
+  ${sw}${role === 'teacher' ? prayerTeacherCard(cls) : ''}<h2 class="sec">الطلبات الواردة</h2><div class="list">${body}</div>${delayPanel}
   <h2 class="sec">${isScr ? 'طلاب الفصول المحددة' : 'طلاب الفصل'} (${kids.length})</h2><div class="chips">${kids.map(k => `<span class="pill">${esc(k.name)}</span>`).join('') || '<div class="empty">لا يوجد طلاب في هذا الفصل</div>'}</div></div>`;
 }
 function supView(a) {
@@ -1055,30 +1128,35 @@ function supView(a) {
   <div class="stats">${statCard('طلاب عند البوابة', reqs.length, 'c', 'go')}${statCard('بانتظار نزول الطالب', waiting, '', 'clock')}</div>
   <h2 class="sec">بانتظار التسليم</h2><div class="list">${!can('supervisor', 'view') ? noView : reqs.length ? reqs.map(r => reqCard(r, 'supervisor')).join('') : '<div class="empty">لا يوجد طلاب عند البوابة الآن</div>'}</div>
   ${prayerStaffPanel('supervisor')}
-  <h2 class="sec">إشعارات تأخير أولياء الأمور</h2><div class="hist">${state.delayNotices.filter(n => !n.done).sort((x,y) => y.t-x.t).map(n => `<div><span><b>${esc(stu(n.sid).name)}</b> — ${esc(par(n.parent).name)} — ${n.min ? `سيتأخر ${n.min} دقيقة` : 'تأخير طارئ'} (${time(n.t)})</span><span>${parentCommsButtons(stu(n.sid), 'supervisor', 'late')} <button class="ghost sm" data-act="resolveDelay" data-id="${n.id}">تم الاطلاع</button></span></div>`).join('') || '<div class="empty">لا توجد إشعارات تأخير</div>'}</div></div>`;
+  <h2 class="sec">إشعارات تأخير أولياء الأمور</h2><div class="hist">${state.delayNotices.filter(n => !n.archived && !n.cancelled).sort((x,y) => y.t-x.t).map(n => `<div><span><b>${esc(stu(n.sid).name)}</b> — ${esc(par(n.parent).name)} — ${n.min ? `سيتأخر ${n.min} دقيقة` : 'تأخير طارئ'} (${time(n.t)}) <small>${delayNoticeLabel(n)}${n.replyText?` — رد ${esc(acc(n.replyBy)?.name||'')}`:''}</small></span>${delayNoticeActions(n,'supervisor')}</div>`).join('') || '<div class="empty">لا توجد إشعارات تأخير</div>'}</div></div>`;
 }
 
 
 function leaveRows() { return state.messages.filter(x => x && x.kind === 'leaveRequest'); }
-function leaveStatusLabel(s) { return ({pending:'بانتظار المراجعة',approved:'موافق عليه',rejected:'مرفوض',exited:'غادر المدرسة'})[s] || s || '—'; }
+function leaveStatusLabel(s) { return ({pending:'بانتظار المراجعة',approved:'موافق عليه',rejected:'مرفوض',exited:'غادر المدرسة',cancelled:'ألغاه ولي الأمر'})[s] || s || '—'; }
 function riyadhDate(ts) { if(!ts)return ''; const d=new Date(ts); return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(d); }
 function leavePortalView(a) {
   const own = a.role === 'parent' ? state.students.filter(s=>s.parent===a.id) : state.students;
-  const create = can(a.role,'leaveCreate'), review = can(a.role,'leaveReview'), exit = can(a.role,'leaveExit'), view = can(a.role,'leaveView') || review || exit || a.role==='admin';
+  const create = can(a.role,'leaveCreate'), cancel = can(a.role,'leaveCancel'), review = can(a.role,'leaveReview'), exit = can(a.role,'leaveExit'), view = can(a.role,'leaveView') || review || exit || a.role==='admin';
   const rows = leaveRows().filter(x => a.role==='admin' || (a.role==='parent' ? x.parent===a.id : view || x.createdBy===a.id)).sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));
   const options = own.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} — ${esc(s.cls)}</option>`).join('');
   const form = create ? `<form id="leaveCreateForm" class="card form"><h3>طلب استئذان جديد</h3><label>الطالب<select id="leaveSid" required><option value="">اختر الطالب</option>${options}</select></label><label>سبب الاستئذان<input id="leaveReason" maxlength="180" required placeholder="اكتب سبب الاستئذان"></label><label>اسم مستلم الطالب<input id="leavePickup" maxlength="100" required placeholder="اسم الشخص الذي سيستلم الطالب"></label><label>صلة المستلم بالطالب<select id="leaveRelation" required><option value="">اختر الصلة</option><option>أب</option><option>أم</option><option>أخ</option><option>أخت</option><option>سائق</option><option>جد</option><option>جدة</option><option>أخرى</option></select></label><button class="gold" type="submit">إرسال طلب الاستئذان</button></form>` : '<div class="note">إنشاء الطلب غير متاح لهذا الحساب؛ تطلب الصلاحية من الإدارة.</div>';
-  const cards = rows.map(x=>{const s=stu(x.sid);let actions='';if(x.status==='pending'&&review)actions+=`<button class="gold sm" data-act="leaveApprove" data-id="${esc(x.id)}">اعتماد</button><button class="danger sm" data-act="leaveReject" data-id="${esc(x.id)}">رفض</button>`;if(x.status==='approved'&&exit)actions+=`<button class="gold sm" data-act="leaveMarkExit" data-id="${esc(x.id)}">تسجيل مغادرة الطالب</button>`;return `<div class="card leave-card"><div class="tags"><b>${esc(s.name)}</b><span class="chip ${esc(x.status)}">${leaveStatusLabel(x.status)}</span></div><p>الفصل: ${esc(s.cls)} · السبب: ${esc(x.reason)}</p><p>المستلم: ${esc(x.pickupName)} (${esc(x.relation)})</p><small>مقدم الطلب: ${esc(x.createdByName||'—')} · ${time(x.createdAt)}</small>${x.approvedAt?`<p><b>اعتمد الطلب:</b> ${esc(acc(x.approvedBy)?.name||'موظف المدرسة')} — ${time(x.approvedAt)}</p>`:''}${x.rejectedAt?`<p><b>رُفض الطلب:</b> ${esc(acc(x.rejectedBy)?.name||'موظف المدرسة')} — ${time(x.rejectedAt)}${x.rejectionReason?` · السبب: ${esc(x.rejectionReason)}`:''}</p>`:''}${x.exitAt?`<p><b>غادر:</b> ${time(x.exitAt)} — ${new Date(x.exitAt).toLocaleDateString('ar-SA',{timeZone:'Asia/Riyadh'})} · سجّل الخروج: ${esc(acc(x.exitBy)?.name||'موظف المدرسة')}</p>`:''}${actions?`<div class="btns">${actions}</div>`:''}</div>`}).join('')||'<div class="empty">لا توجد طلبات استئذان ظاهرة لهذا الحساب.</div>';
-  return header('بوابة استئذان الطلاب','إدارة الطلبات وتسجيل خروج الطالب',a)+`<div class="wrap"><button class="ghost sm" data-act="leaveBack">العودة</button>${form}<h2 class="sec">طلبات الاستئذان</h2><div class="list">${rows.length===0&&!view?'<div class="note">عرض الطلبات غير متاح لهذا الحساب.</div>':cards}</div>${a.role==='admin'?'<button class="gold" data-act="leaveExport">تنزيل تقرير المغادرين اليوم</button>':''}</div>`;
+  const cards = rows.map(x=>{const s=stu(x.sid);let actions='';if(x.status==='pending'&&a.role==='parent'&&cancel)actions+=`<button class="danger sm" data-act="leaveParentCancel" data-id="${esc(x.id)}">إلغاء الطلب</button>`;if(x.status==='pending'&&review)actions+=`<button class="gold sm" data-act="leaveApprove" data-id="${esc(x.id)}">اعتماد</button><button class="danger sm" data-act="leaveReject" data-id="${esc(x.id)}">رفض</button>`;if(x.status==='approved'&&exit)actions+=`<button class="gold sm" data-act="leaveMarkExit" data-id="${esc(x.id)}">تسجيل مغادرة الطالب</button>`;return `<div class="card leave-card"><div class="tags"><b>${esc(s.name)}</b><span class="chip ${esc(x.status)}">${leaveStatusLabel(x.status)}</span></div><p>الفصل: ${esc(s.cls)} · السبب: ${esc(x.reason)}</p><p>المستلم: ${esc(x.pickupName)} (${esc(x.relation)})</p><small>مقدم الطلب: ${esc(x.createdByName||'—')} · ${time(x.createdAt)}</small>${x.approvedAt?`<p><b>اعتمد الطلب:</b> ${esc(acc(x.approvedBy)?.name||'موظف المدرسة')} — ${time(x.approvedAt)}</p>`:''}${x.rejectedAt?`<p><b>رُفض الطلب:</b> ${esc(acc(x.rejectedBy)?.name||'موظف المدرسة')} — ${time(x.rejectedAt)}${x.rejectionReason?` · السبب: ${esc(x.rejectionReason)}`:''}</p>`:''}${x.exitAt?`<p><b>غادر:</b> ${time(x.exitAt)} — ${new Date(x.exitAt).toLocaleDateString('ar-SA',{timeZone:'Asia/Riyadh'})} · سجّل الخروج: ${esc(acc(x.exitBy)?.name||'موظف المدرسة')}</p>`:''}${actions?`<div class="btns">${actions}</div>`:''}</div>`}).join('')||'<div class="empty">لا توجد طلبات استئذان ظاهرة لهذا الحساب.</div>';
+  return header('بوابة استئذان الطلاب','إدارة الطلبات وتسجيل خروج الطالب',a)+`<div class="wrap"><button class="ghost sm" data-act="leaveBack">العودة</button><div class="card"><b>بوابة الغياب</b> <span class="chip sent">قريبًا</span></div>${form}<h2 class="sec">طلبات الاستئذان</h2><div class="list">${rows.length===0&&!view?'<div class="note">عرض الطلبات غير متاح لهذا الحساب.</div>':cards}</div>${a.role==='admin'?'<button class="gold" data-act="leaveExport">تنزيل تقرير المغادرين اليوم</button>':''}</div>`;
 }
 function dutyPortalView(a) {
   const admin=a.role==='admin', canView=admin||can(a.role,'dutyView'), canManage=admin;
   if(!canView)return header('بوابة المناوبين','جدول المناوبة',a)+'<div class="wrap"><button class="ghost sm" data-act="dutyBack">العودة</button><div class="empty">ليس لديك صلاحية عرض جدول المناوبين.</div></div>';
-  const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
+  const groups=[{id:'primary',label:'الصفوف الأولية'},{id:'upper',label:'الصفوف العليا'}];
   const roster=state.dutyRoster||{};
   const staff=state.accounts.filter(x=>['teacher','supervisor','counselor','deputy'].includes(x.role));
-  const cards=days.map(day=>{const d=roster[day]||{count:0,users:[]};return `<div class="card"><h3>${day}</h3><label>عدد المناوبين <input type="number" min="0" max="30" value="${+d.count||0}" data-act="dutyCount" data-day="${day}" ${canManage?'':'disabled'}></label><label>المناوبون <select multiple size="4" data-act="dutyUsers" data-day="${day}" ${canManage?'':'disabled'}>${staff.map(x=>`<option value="${esc(x.id)}" ${(d.users||[]).includes(x.id)?'selected':''}>${esc(x.name)} — ${RN[x.role]||x.role}</option>`).join('')}</select></label><small>المحددون: ${(d.users||[]).map(id=>esc(acc(id)?.name||'')).filter(Boolean).join('، ')||'لم يُحدد أحد'}</small></div>`}).join('');
-  return header('بوابة المناوبين','جدول الأيام وتوزيع العدد والصلاحيات',a)+`<div class="wrap"><button class="ghost sm" data-act="dutyBack">العودة</button><p class="note">تُحفظ التعديلات مركزيًا. صلاحيات العرض والإدارة تُمنح من لوحة الصلاحيات.</p><div class="sgrid">${cards}</div></div>`;
+  const visibleMessages=(state.dutyMessages||[]).filter(m=>admin||(m.to||[]).includes(a.id)).sort((x,y)=>y.t-x.t).slice(0,20);
+  const cards=groups.map(g=>`<section class="duty-group"><h2 class="sec">مناوبو ${g.label}</h2><div class="duty-days">${days.map(day=>{const d=(roster[g.id]||{})[day]||{count:0,users:[],location:''};const assigned=(d.users||[]).map(id=>staff.find(x=>x.id===id)).filter(Boolean);return `<div class="card"><h3>${day}</h3><label>عدد المناوبين <input type="number" min="0" max="30" value="${+d.count||0}" data-act="dutyCount" data-group="${g.id}" data-day="${day}" ${canManage?'':'disabled'}></label><label>الموقع <input value="${esc(d.location||'')}" placeholder="مثال: البوابة الرئيسية" data-act="dutyLocation" data-group="${g.id}" data-day="${day}" ${canManage?'':'disabled'}></label><label>المناوبون <select multiple size="4" data-act="dutyUsers" data-group="${g.id}" data-day="${day}" ${canManage?'':'disabled'}>${staff.map(x=>`<option value="${esc(x.id)}" ${(d.users||[]).includes(x.id)?'selected':''}>${esc(x.name)} — ${RN[x.role]||x.role}</option>`).join('')}</select></label><small>المحددون: ${assigned.map(x=>esc(x.name)).join('، ')||'لم يُحدد أحد'}</small>${canManage&&assigned.length?`<div class="btns"><button class="gold sm" data-act="dutySiteSend" data-group="${g.id}" data-day="${day}" data-template="0">إرسال رسالة ١ في الموقع</button><button class="ghost sm" data-act="dutySiteSend" data-group="${g.id}" data-day="${day}" data-template="1">إرسال رسالة ٢ في الموقع</button><button class="ghost sm" data-act="dutySiteSend" data-group="${g.id}" data-day="${day}" data-template="2">إرسال رسالة ٣ في الموقع</button></div><details><summary>إرسال يدوي عبر واتساب (كل مناوب على حدة)</summary><div class="btns">${assigned.filter(x=>phoneIntl(x.phone)).map(x=>`<div><b>${esc(x.name)}</b> ${DUTY_TEMPLATES.map((t,i)=>`<a class="ghost sm" target="_blank" rel="noopener" href="https://wa.me/${phoneIntl(x.phone)}?text=${encodeURIComponent(t.replace('[الموقع]',d.location||'موقع المناوبة'))}">رسالة ${i+1}</a>`).join(' ')}</div>`).join('')||'<small>أضف جوالات المناوبين لفتح واتساب.</small>'}</div></details>`:''}</div>`}).join('')}</div></section>`).join('');
+  const dutyNotes=visibleMessages.map(m=>`<div><span><b>${esc(m.title||'رسالة مناوبة')}</b><br>${esc(m.text)}</span><small>${time(m.t)} · ${esc(acc(m.from)?.name||'الإدارة')}</small></div>`).join('');
+  const allClear=a.role==='teacher'?'<div class="card"><b>تأكيد نهاية المناوبة</b><p>بعد التأكد من خروج جميع الطلاب، أرسل تحديثًا للمناوبين والإدارة.</p><button class="gold" data-act="dutyAllClear">تم انصراف جميع الطلاب بسلام والحمد لله</button></div>':'';
+  const autoControls=admin?`<div class="card"><h3>الإرسال المجدول داخل الموقع</h3><label><input type="checkbox" data-act="commSetting" data-key="dutyAutoEnabled" ${state.settings.dutyAutoEnabled?'checked':''}> تفعيل الرسالتين التلقائيتين للمناوبين أثناء تشغيل لوحة الإدارة</label><label>موعد الرسالة الأولى<input type="time" data-act="commSetting" data-key="dutyMorningTime" value="${esc(state.settings.dutyMorningTime||'06:30')}"></label><label>إرسال الرسالة الثانية قبل موعد الطلعة بدقائق<input type="number" min="1" max="120" data-act="commSetting" data-key="dutyReminderLeadMin" value="${+state.settings.dutyReminderLeadMin||15}"></label><small>الإرسال المجدول يعمل داخل الموقع فقط ما دامت لوحة الإدارة مفتوحة ومتّصلة؛ واتساب يفتح رسالة جاهزة لكل مناوب وتحتاج ضغط إرسال.</small></div>`:'';
+  return header('بوابة المناوبين','الأحد إلى الخميس — الصفوف الأولية والعليا',a)+`<div class="wrap"><button class="ghost sm" data-act="dutyBack">العودة</button><p class="note">الجمعة والسبت غير مدرجين. تتحكم الإدارة بالعدد والتوزيع والموقع. رسائل الموقع تصل للمناوبين المحددين؛ رسائل واتساب تفتح محادثة جاهزة لكل مناوب لإرسالها يدويًا.</p>${autoControls}${allClear}${cards}${visibleMessages.length?`<h2 class="sec">رسائل المناوبة</h2><div class="hist">${dutyNotes}</div>`:''}</div>`;
 }
 
 /* ---------- admin ---------- */
@@ -1087,10 +1165,10 @@ const parOpts = sel => state.accounts.filter(a => a.role === 'parent').map(p => 
 const statCard = (n, v, c, i) => `<div class="stat ${c || ''}"><span class="si">${ico(i || 'list')}</span><div><b>${v}</b><span>${n}</span></div></div>`;
 function adminView(a) {
   const tab = sessionStorage.getItem('tab') || 'home';
-  const badge = { stu: state.pending.filter(x => x.status === 'pending').length, par: (state.parentSignupRequests || []).filter(x => x.status === 'pending').length, home: state.requests.filter(late).length, comm: state.delayNotices.filter(n => !n.done).length };
+  const badge = { stu: state.pending.filter(x => x.status === 'pending').length, par: (state.parentSignupRequests || []).filter(x => x.status === 'pending').length, home: state.requests.filter(late).length, comm: state.delayNotices.filter(n => !n.read && !n.archived && !n.cancelled).length };
   const cur = TABS.find(t => t[0] === tab) || TABS[0];
   const nav = `<nav class="nav" aria-label="أقسام لوحة الإدارة">${TABS.map(([k, n, i]) => `<button class="${k === cur[0] ? 'on' : ''}" data-act="tab" data-id="${k}">${ico(i)}${n}${badge[k] ? `<em>${badge[k]}</em>` : ''}</button>`).join('')}</nav>`;
-  const V = { home: aHome, reqs: aReqs, stu: aStu, par: aPar, tea: aTea, scr: aScr, cls: aCls, acc: aAcc, photos: aPhotos, sound: aSound, comm: aComms, prayer: aPrayer, bus: aBus, perm: aPerm, leave: () => leavePortalView(a), duty: () => dutyPortalView(a), bellsoon: () => '<div class="card"><h2>الجرس الناطق المدرسي</h2><p>قريبًا</p></div>', close: aClose }[cur[0]];
+  const V = { home: aHome, reqs: aReqs, stu: aStu, par: aPar, tea: aTea, scr: aScr, cls: aCls, acc: aAcc, photos: aPhotos, sound: aSound, comm: aComms, prayer: aPrayer, bus: aBus, perm: aPerm, leave: () => leavePortalView(a), absence: () => '<div class="wrap"><div class="card"><h2>بوابة الغياب</h2><span class="chip sent">قريبًا</span><p>سيتم إضافة خدمات متابعة الغياب لاحقًا.</p></div></div>', duty: () => dutyPortalView(a), bellsoon: () => '<div class="card"><h2>الجرس الناطق المدرسي</h2><p>قريبًا</p></div>', close: aClose }[cur[0]];
   const date = new Date().toLocaleDateString('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return `<div class="dash"><aside class="side"><div class="side-head"><span class="tile mini">${logoImg}</span><div><b>المجد</b><small>مدارس المجد الجديد الأهلية</small></div></div>${nav}
   <div class="side-foot"><span class="av">${esc(a.name[0])}</span><div><b>${esc(a.name)}</b><small>الإدارة</small></div><button class="ghost sm" data-act="logout" aria-label="خروج" title="خروج">${ico('logout')}</button></div></aside>
@@ -1104,7 +1182,7 @@ function aHome() {
   <div class="stats">${statCard('طلبات اليوم', state.requests.length, '', 'list')}${statCard('بانتظار الطالب', c('sent'), '', 'clock')}${statCard('في الطريق', c('onway'), 'c', 'go')}
   ${statCard('تم التسليم', c('delivered'), 'g', 'check')}${statCard('مرفوضة', c('rejected'), 'r', 'x')}${statCard('متأخرة الآن', lt, lt ? 'r' : '', 'alert')}
   ${statCard('إضافات بانتظار القبول', state.pending.filter(x => x.status === 'pending').length, 'c', 'userplus')}</div>
-  ${state.delayNotices.some(n => !n.done) ? `<h2 class="sec">رسائل أولياء الأمور — تأخير الاستلام</h2><div class="hist">${state.delayNotices.filter(n => !n.done).sort((x,y) => y.t-x.t).slice(0,8).map(n => `<div><span><b>${esc(stu(n.sid).name)}</b> — ${esc(par(n.parent).name)} — ${n.min ? `سيتأخر ${n.min} دقيقة` : 'تأخير طارئ'} (${time(n.t)})</span><button class="ghost sm" data-act="resolveDelay" data-id="${esc(n.id)}">تم الاطلاع</button></div>`).join('')}</div><button class="ghost" data-act="tab" data-id="comm">عرض سجل التواصل</button>` : ''}
+  ${state.delayNotices.some(n => !n.archived && !n.cancelled) ? `<h2 class="sec">بلاغات تأخير أولياء الأمور</h2><div class="hist">${state.delayNotices.filter(n => !n.archived && !n.cancelled).sort((x,y) => y.t-x.t).slice(0,8).map(n => `<div><span><b>${esc(stu(n.sid).name)}</b> — ${esc(par(n.parent).name)} — ${n.min ? `سيتأخر ${n.min} دقيقة` : 'تأخير طارئ'} (${time(n.t)}) <small>${delayNoticeLabel(n)}</small></span>${delayNoticeActions(n,'admin')}</div>`).join('')}</div><button class="ghost" data-act="tab" data-id="comm">عرض سجل التواصل</button>` : ''}
   <h2 class="sec">الطلبات الحالية</h2><div class="btns" style="margin-bottom:12px"><button class="gold" data-act="demo">${ico('play')} إنشاء طلب تجريبي</button></div>
   <div class="list">${act.map(r => reqCard(r, 'admin')).join('') || '<div class="empty">لا توجد طلبات حالية. أنشئ طلباً تجريبياً لتجربة النظام.</div>'}</div>`;
 }
@@ -1242,7 +1320,7 @@ function aPar() {
   return `<h2 class="sec" style="margin-top:0">طلبات تسجيل ولي الأمر ${requests.length ? `<span class="chip">${requests.length}</span>` : ''}</h2>${signupPanel}
   <h2 class="sec">إضافة ولي أمر من الإدارة</h2>${accForm('parent')}<p class="note">يمكن للإدارة إنشاء الحساب مباشرة. أما التسجيل الذاتي فينتظر موافقة الإدارة. تُنشأ الفصول التي يكتبها ولي الأمر عند القبول، ويُنشأ لكل فصل حساب شاشة تلقائياً.</p>
   <div class="card scroll"><table><tr><th>الاسم</th><th>رقم الهوية</th><th>الجوال</th><th>اسم المستخدم</th><th>كلمة المرور</th><th class="c">الأبناء</th><th class="c">إجراءات</th></tr>
-  ${L.map(p => `<tr><td>${esc(p.name)}</td><td dir="ltr" style="text-align:right">${esc(p.idNo) || '<span class="chip rejected">ناقص</span>'}</td><td>${esc(p.phone) || '<span class="chip rejected">ناقص</span>'}</td><td dir="ltr">${esc(p.user)}</td><td dir="ltr">${esc(p.pass || (supabaseClient && !demoMode ? 'غير معروضة لأسباب أمنية' : '—'))}</td><td class="c">${state.students.filter(s => s.parent === p.id).length}</td><td class="c"><button class="ghost sm" data-act="editId" data-id="${p.id}">الهوية</button> <button class="ghost sm" data-act="editPhone" data-id="${p.id}">الجوال</button> <button class="danger sm" data-act="delAcc" data-id="${p.id}">حذف</button></td></tr>`).join('')}</table></div>`;
+  ${L.map(p => `<tr><td>${esc(p.name)}</td><td dir="ltr" style="text-align:right">${esc(p.idNo) || '<span class="chip rejected">ناقص</span>'}</td><td>${esc(p.phone) || '<span class="chip rejected">ناقص</span>'}</td><td dir="ltr">${esc(p.user)}</td><td dir="ltr">${esc(p.pass || (supabaseClient && !demoMode ? 'غير معروضة لأسباب أمنية' : '—'))}</td><td class="c">${state.students.filter(s => s.parent === p.id).length}</td><td class="c"><button class="ghost sm" data-act="editId" data-id="${p.id}">الهوية</button> <button class="ghost sm" data-act="editPhone" data-id="${p.id}">الجوال</button> ${phoneIntl(p.phone) ? `<a class="ghost sm" target="_blank" rel="noopener" href="https://wa.me/${phoneIntl(p.phone)}?text=${encodeURIComponent('السلام عليكم، تحية طيبة من مدارس المجد الجديد.')}">واتساب</a>` : ''} <button class="danger sm" data-act="delAcc" data-id="${p.id}">حذف</button></td></tr>`).join('')}</table></div>`;
 }
 function aPhotos() {
   const L = state.photos, kb = Math.round(JSON.stringify(L).length / 1024);
@@ -1309,12 +1387,16 @@ function customRolePanel() {
   const categoryRows = categories.map(c => '<tr><td>' + esc(c.name) + '</td><td>' + esc(RN[c.baseRole] || c.baseRole) + '</td><td>' + PERMS.filter(([k]) => c.permissions && c.permissions[k]).map(([,n]) => esc(n)).join('، ') + '</td><td><button class="danger sm" data-act="deleteCustomRole" data-id="' + esc(c.id) + '">حذف</button></td></tr>').join('');
   return '<h2 class="sec" style="margin-top:0">التصنيفات والصلاحيات</h2><div class="card form"><input id="customRoleName" placeholder="اسم التصنيف الجديد"><select id="customRoleBase">' + ['parent','teacher','screen','supervisor','counselor','deputy'].map(r => '<option value="' + r + '">' + esc(RN[r]) + '</option>').join('') + '</select><details><summary style="cursor:pointer">اضغط لاختيار الصلاحيات</summary><div class="sgrid">' + permissionOptions + '</div></details><button class="gold" data-act="createCustomRole">إضافة التصنيف</button></div>' + (categories.length ? '<div class="card scroll"><table><tr><th>التصنيف</th><th>نوع الحساب</th><th>الصلاحيات</th><th></th></tr>' + categoryRows + '</table></div>' : '');
 }
+function accountPermissionEditor(account) {
+  const rows=PERMS.map(([k,n])=>`<label>${esc(n)}</label><div><input type="checkbox" data-act="userPerm" data-id="${esc(account.id)}" data-key="${esc(k)}" ${canForAccount(account,k)?'checked':''}></div>`).join('');
+  return `<details class="user-perm-editor"><summary>تخصيص صلاحيات هذا الحساب</summary><div class="sgrid">${rows}</div><button type="button" class="ghost sm" data-act="resetUserPerm" data-id="${esc(account.id)}">إرجاع لصلاحيات الدور</button></details>`;
+}
 function aAcc() {
   return `${customRolePanel()}<h2 class="sec" style="margin-top:0">إضافة حساب</h2>${accForm('')}<p class="note">تُنشأ حسابات ولي الأمر والمعلم من قسميهما، ويُولد اسم المستخدم وكلمة المرور تلقائياً.</p>
   <div class="card scroll"><table><tr><th>الاسم</th><th>الدور</th><th>الفصل</th><th>اسم المستخدم</th><th>الرمز السري</th><th>اكتمال البيانات</th><th class="c">إجراءات</th></tr>
   ${state.accounts.map(a => { const m = missing(a); return `<tr><td>${esc(a.name)}</td><td>${esc(((state.settings.customRoles || []).find(q => q.id === a.customRole) || {}).name || RN[a.role] || a.role)}</td><td>${esc(a.cls) || '—'}</td><td dir="ltr">${esc(a.user)}</td><td dir="ltr">${esc(a.pass || (supabaseClient && !demoMode ? 'غير معروضة لأسباب أمنية' : '—'))}</td>
   <td>${m.length ? `<span class="chip rejected">ناقص: ${m.join('، ')}</span>` : '<span class="chip delivered">مكتمل</span>'}</td>
-  <td class="c"><button class="ghost sm" data-act="editAcc" data-id="${a.id}">تعديل الدخول</button>${a.role === 'admin' ? '' : ` <button class="danger sm" data-act="delAcc" data-id="${a.id}">حذف</button>`}</td></tr>`; }).join('')}</table></div>
+  <td class="c"><button class="ghost sm" data-act="editAcc" data-id="${a.id}">تعديل الدخول</button>${a.role === 'admin' ? '' : ` <button class="danger sm" data-act="delAcc" data-id="${a.id}">حذف</button>${accountPermissionEditor(a)}`}</td></tr>`; }).join('')}</table></div>
   <p class="note">هذه نسخة تجريبية تعرض الرموز السرية للإدارة. في النسخة الحقيقية تُحفظ مشفّرة ولا تظهر.</p>`;
 }
 function aSound() {
@@ -1367,16 +1449,20 @@ function aComms() {
   const st = state.settings, parents = state.accounts.filter(x => x.role === 'parent');
   const groups = [...new Set(state.students.map(s => s.cls).filter(Boolean))];
   return `<h2 class="sec" style="margin-top:0">التحكم بالتواصل والتنبيهات</h2>
+  <h2 class="sec">التواصل عبر واتساب مع أولياء الأمور</h2><div class="hist">${parents.map(p=>{const phone=phoneIntl(p.phone), kids=state.students.filter(s=>s.parent===p.id).map(s=>s.name).join('، ');const text=`السلام عليكم ${p.name}، تحية طيبة من مدارس المجد الجديد.${kids?` بخصوص الطالب: ${kids}.`:''}`;return `<div><span><b>${esc(p.name)}</b> — ${esc(p.phone||'لا يوجد رقم جوال')}${kids?`<small> · الأبناء: ${esc(kids)}</small>`:''}</span>${phone?`<a class="ghost sm" target="_blank" rel="noopener" href="https://wa.me/${phone}?text=${encodeURIComponent(text)}">فتح محادثة واتساب</a>`:'<span class="note">أضف رقم الجوال لولي الأمر أولاً</span>'}</div>`}).join('')||'<div class="empty">لا توجد حسابات أولياء أمور.</div>'}</div><p class="note">يفتح واتساب برسالة جاهزة؛ راجعها واضغط إرسال بنفسك. لا يتم الإرسال التلقائي ولا يحتاج ذلك ربط API.</p>
   <div class="card"><div class="sgrid">
     <label>تفعيل الردود الجاهزة</label><div><input type="checkbox" data-act="commSetting" data-key="quickMessages" ${st.quickMessages ? 'checked' : ''}></div>
     <label>تفعيل الإعلانات الجماعية داخل الموقع</label><div><input type="checkbox" data-act="commSetting" data-key="broadcastEnabled" ${st.broadcastEnabled ? 'checked' : ''}></div>
     <label>السماح لولي الأمر بإبلاغ التأخير</label><div><input type="checkbox" data-act="commSetting" data-key="delayNoticesEnabled" ${st.delayNoticesEnabled ? 'checked' : ''}></div>
-    <label>تذكير موعد الخروج</label><div><input type="checkbox" data-act="commSetting" data-key="reminderEnabled" ${st.reminderEnabled ? 'checked' : ''}></div>
-    <label>موعد الخروج</label><div><input type="time" data-act="commSetting" data-key="reminderTime" value="${esc(st.reminderTime || '12:30')}"></div>
+    <label>تفعيل تنبيه وقت الطلعة</label><div><input type="checkbox" data-act="commSetting" data-key="reminderEnabled" ${st.reminderEnabled ? 'checked' : ''}></div>
+    <label>موعد الطلعة المحدد</label><div><input type="time" data-act="commSetting" data-key="reminderTime" value="${esc(st.reminderTime || '12:30')}"></div>
     <label>التذكير قبل الموعد (دقيقة)</label><div><input type="number" min="1" max="60" data-act="commSetting" data-key="reminderLeadMin" value="${+st.reminderLeadMin || 10}"></div>
-  </div><div class="btns" style="margin-top:12px"><button class="gold" data-act="reminderSend" ${st.reminderEnabled ? '' : 'disabled'}>إرسال تذكير موعد الخروج الآن</button></div><p class="note">موعد الخروج يساعد في ضبط نص التذكير. في النسخة الحالية يظهر التذكير داخل الموقع ولا يعمل كإشعار مجدول في الخلفية.</p></div>
+  </div><div class="btns" style="margin-top:12px"><button class="gold" data-act="reminderSend" ${st.reminderEnabled ? '' : 'disabled'}>إرسال تنبيه الطلعة الآن</button></div><p class="note">عند التفعيل يُنشر التذكير داخل حسابات أولياء الأمور قبل موعد الطلعة بعدد الدقائق المحدد. يلزم أن تكون لوحة الإدارة مفتوحة ومتّصلة في وقت التنبيه؛ لا يرسل التطبيق تنبيهًا خارجيًا أو مجدولًا بالخلفية.</p></div>
   <h2 class="sec">إرسال إعلان جماعي</h2><div class="card form"><label>المستلمون<select id="commAudience"><option value="all">كل أولياء الأمور</option>${groups.map(c => `<option value="class:${esc(c)}">فصل ${esc(c)}</option>`).join('')}</select></label><label>عنوان الرسالة<input id="commTitle" maxlength="80" value="تذكير بموعد الانصراف"></label><label>نص الرسالة<textarea id="commText" rows="3">أولياء الأمور الكرام، نذكركم بأن موعد انصراف الطلاب اليوم سيبدأ بعد ${+st.reminderLeadMin || 10} دقائق. يرجى الضغط على زر (أنا قادم) عند الوصول للبوابة.</textarea></label><button class="gold" data-act="broadcastSend" ${st.broadcastEnabled ? '' : 'disabled'}>إرسال داخل الموقع</button><p class="note">الإعلان يظهر داخل حساب ولي الأمر عند فتح الموقع. لإرسال واتساب جماعي فعلي يلزم ربط WhatsApp Business API بخادم.</p></div>
-  <h2 class="sec">سجل إشعارات التأخير</h2><div class="hist">${[...state.delayNotices].sort((x,y) => y.t-x.t).slice(0,30).map(n => `<div><span>${esc(stu(n.sid).name)} — ${esc(par(n.parent).name)} — ${n.min ? `${n.min} دقيقة` : 'طارئ'}</span><span>${time(n.t)} ${n.done ? '— تمت المراجعة' : ''}</span></div>`).join('') || '<div class="empty">لا توجد إشعارات تأخير</div>'}</div>`;
+  <h2 class="sec">ردود بلاغات التأخير (قابلة للتعديل)</h2><div class="card form">${(st.delayReplyTexts||[]).slice(0,3).map((text,i)=>`<label>الرد الجاهز ${i+1}<textarea rows="3" maxlength="600" data-act="delayReplyText" data-index="${i}">${esc(text)}</textarea></label>`).join('')}<button class="gold" data-act="saveDelayReplies">حفظ الردود</button><p class="note">يظهر خيار الردود للموظفين الذين تمنحهم الإدارة صلاحية «الرد على بلاغات تأخير ولي الأمر». يوجد أيضًا رد رابع يكتبه الموظف عند الإرسال.</p></div>
+  <h2 class="sec">التنبيهات المفتوحة</h2><div class="hist">${state.delayNotices.filter(n=>!n.archived&&!n.cancelled).sort((x,y)=>y.t-x.t).map(n=>`<div><span><b>${esc(stu(n.sid).name)}</b> — ${esc(par(n.parent).name)} — ${n.min?`${n.min} دقيقة`:'طارئ'} · ${new Date(n.t).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'})} <small>${delayNoticeLabel(n)}${n.replyText?` · رد ${esc(acc(n.replyBy)?.name||'')}: ${esc(n.replyText)}`:''}</small></span>${delayNoticeActions(n,'admin')}</div>`).join('')||'<div class="empty">لا توجد تنبيهات مفتوحة</div>'}</div>
+  <button class="danger" data-act="closeDelayDay">إقفال بلاغات اليوم وتصدير Excel</button>
+  <h2 class="sec">سجل بلاغات التأخير المؤرشفة</h2><div class="hist">${state.delayNotices.filter(n=>n.archived||n.cancelled).sort((x,y)=>y.t-x.t).slice(0,30).map(n=>`<div><span>${esc(stu(n.sid).name)} — ${esc(par(n.parent).name)} — ${n.min?`${n.min} دقيقة`:'طارئ'} · ${delayNoticeLabel(n)}${n.replyText?` · رد ${esc(acc(n.replyBy)?.name||'')}`:''}</span><small>${new Date(n.t).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'})}</small></div>`).join('')||'<div class="empty">لا توجد سجلات مؤرشفة</div>'}</div>`;
 }
 
 /* ---------- end of day + excel ---------- */
@@ -1568,6 +1654,9 @@ document.addEventListener('click', async e => {
     if (!confirm('رفض طلب التسجيل؟ لن يتمكن ولي الأمر من استخدام النظام.')) return;
     return cloudAccountCall('reject-parent-signup', { id });
   }
+  if (a === 'resetUserPerm' && user?.role === 'admin') {
+    state.settings.userPermOverrides=state.settings.userPermOverrides||{};delete state.settings.userPermOverrides[id];save();render();return alert('تم إرجاع الحساب إلى صلاحيات دوره.');
+  }
   if (a === 'createCustomRole' && user?.role === 'admin') {
     const name=v('customRoleName'), baseRole=v('customRoleBase');
     if(!name)return alert('اكتب اسم التصنيف');
@@ -1589,7 +1678,33 @@ document.addEventListener('click', async e => {
     t.classes = a === 'clsAll' ? [...state.classes] : []; t.cls = t.classes[0] || ''; save(); render(); return;
   }
   const admin = user.role === 'admin';
-  if (a === 'delayNotice') {
+  if (a === 'saveDelayReplies') {
+    if(!admin)return;
+    const vals=[...document.querySelectorAll('textarea[data-act="delayReplyText"]')].map(x=>x.value.trim());
+    if(vals.length!==3||vals.some(x=>!x))return alert('أكمل نصوص الردود الثلاثة.');
+    state.settings.delayReplyTexts=vals;save();render();alert('تم حفظ ردود بلاغات التأخير.');return;
+  } else if (a === 'closeDelayDay') { if(!admin)return; return delayDayExportAndArchive(); }
+  else if (a === 'cancelDelay') {
+    if(!admin)return alert('إلغاء بلاغ التأخير متاح للإدارة فقط.');
+    const n=state.delayNotices.find(x=>x.id===id);if(!n||n.archived||n.cancelled)return;
+    if(!confirm('إلغاء بلاغ التأخير؟ سيبقى محفوظًا في السجل والتقرير.'))return;
+    n.cancelled=true;n.done=true;n.read=true;n.cancelledAt=Date.now();n.cancelledBy=user.id;
+  } else if (a === 'delayReply') {
+    if(!can(user.role,'delayReply'))return alert('ليست لديك صلاحية الرد على بلاغات التأخير.');
+    const n=state.delayNotices.find(x=>x.id===id);if(!n||n.archived||n.cancelled||n.done)return;
+    const idx=b.dataset.reply;let text=idx==='custom'?prompt('اكتب الرد الذي سيصل لولي الأمر:',''):((state.settings.delayReplyTexts||[])[+idx]||'');
+    if(text===null)return;text=String(text||'').trim();if(!text)return alert('اكتب نص الرد.');
+    const channel=prompt('اختر طريقة الرد:\n1 — إرسال رسالة داخل الموقع\n2 — فتح واتساب برسالة جاهزة','1');if(channel===null)return;
+    if(!['1','2'].includes(channel.trim()))return alert('اختر 1 أو 2.');
+    if(channel.trim()==='2'){
+      const phone=phoneIntl(par(n.parent).phone);if(!phone)return alert('لا يوجد رقم جوال مسجل لولي الأمر.');
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`,'_blank','noopener');
+    } else state.messages.push({id:uid(),kind:'delayReply',parent:n.parent,sid:n.sid,title:'رد المدرسة على إشعار التأخير',text,t:Date.now()});
+    n.read=true;n.readAt=Date.now();n.readBy=user.id;n.done=true;n.replyText=text;n.replyBy=user.id;n.replyAt=Date.now();n.replyChannel=channel.trim()==='2'?'whatsapp':'in-app';n.replyType=idx==='custom'?'custom':'preset';
+  } else if (a === 'markDelayRead') {
+    if(!can(user.role,'resolveDelay')&&!can(user.role,'delayReply'))return;
+    const n=state.delayNotices.find(x=>x.id===id);if(n&&!n.archived&&!n.cancelled){n.read=true;n.readAt=Date.now();n.readBy=user.id;n.done=true;}
+  } else if (a === 'delayNotice') {
     if (user.role !== 'parent' || !state.settings.delayNoticesEnabled || !can(user.role, 'notifyDelay')) return;
     if (supabaseClient && !demoMode) return submitParentDelayNotice(id, b.dataset.min, user);
     const s = stu(id); if (s.parent !== user.id) return;
@@ -1602,7 +1717,7 @@ document.addEventListener('click', async e => {
     state.messages.push({ id: uid(), parent: id, sid: b.dataset.sid, title: 'رسالة من المدرسة', text: QUICK_REPLIES[+b.dataset.reply] || QUICK_REPLIES[0], t: Date.now(), kind: 'quick' });
   } else if (a === 'resolveDelay') {
     if (!admin && !can(user.role, 'resolveDelay')) return;
-    const n = state.delayNotices.find(x => x.id === id); if (n) n.done = true;
+    const n = state.delayNotices.find(x => x.id === id); if (n) { n.done=true; n.read=true; n.readAt=Date.now(); n.readBy=user.id; }
   } else if (a === 'broadcastSend') {
     if (!admin || !state.settings.broadcastEnabled) return;
     const title = v('commTitle'), text = v('commText'), audience = ($('#commAudience') || {}).value || 'all';
@@ -1624,21 +1739,38 @@ document.addEventListener('click', async e => {
     XL.save('almajd-student-parent-import-template', [{ name:'قائمة الاستيراد', freeze:true, widths:[26,20,18,26,20,20], rows:[headers, ['','','','','','']] }]); return;
   } else if (a === 'confirmRosterImport') { if (!admin) return; commitRosterImport(); return; }
   else if (a === 'cancelRosterImport') { if (!admin) return; rosterImportDraft = null; render(); return; }
+  if (a === 'dutySiteSend') {
+    if(!admin)return;const g=b.dataset.group,day=b.dataset.day,idx=+b.dataset.template,d=(state.dutyRoster?.[g]||{})[day],to=d?.users||[];if(!to.length)return alert('لا يوجد مناوبون محددون لهذا اليوم.');
+    const text=(DUTY_TEMPLATES[idx]||'').replace('[الموقع]',d.location||'موقع المناوبة');state.dutyMessages=state.dutyMessages||[];state.dutyMessages.push({id:uid(),kind:'dutyNotice',title:'رسالة مناوبة',text,to,from:user.id,t:Date.now()});save();render();return alert('تم إرسال الرسالة داخل الموقع إلى '+to.length+' مناوب.');
+  }
+  if (a === 'dutyAllClear') {
+    if(user.role!=='teacher'||!can(user.role,'dutyView'))return alert('هذه الخاصية للمعلم المخوّل بعرض جدول المناوبة.');
+    const today=new Intl.DateTimeFormat('ar-SA',{timeZone:'Asia/Riyadh',weekday:'long'}).format(new Date());const ids=[...new Set(Object.values(state.dutyRoster||{}).flatMap(g=>g?.[today]?.users||[]))];
+    const admins=state.accounts.filter(x=>x.role==='admin').map(x=>x.id),to=[...new Set([...ids,...admins])];if(!to.length)return alert('لا يوجد مناوبون في جدول اليوم لإرسال التحديث لهم.');
+    if(!confirm('إرسال تحديث للمناوبين والإدارة بأن جميع الطلاب انصرفوا بسلام؟'))return;
+    state.dutyMessages=state.dutyMessages||[];const at=Date.now();state.dutyMessages.push({id:uid(),kind:'allClear',title:'اكتمل الانصراف',text:'تم انصراف جميع الطلاب بسلام والحمد لله.',to,from:user.id,t:at});state.dutyMessages.push({id:uid(),kind:'dutyNotice',title:'شكر للمناوبين',text:DUTY_TEMPLATES[2],to,from:user.id,t:at+1});save();render();return alert('تم إرسال تحديث الانصراف ورسالة الشكر للمناوبين والإدارة داخل الموقع.');
+  }
   if (a === 'leaveOpen') { sessionStorage.setItem('tab','leave'); render(); return; }
   if (a === 'dutyOpen') { sessionStorage.setItem('tab','duty'); render(); return; }
   if (a === 'dutyBack') { sessionStorage.removeItem('tab'); render(); return; }
   if (a === 'leaveBack') { sessionStorage.removeItem('tab'); render(); return; }
-  if (a === 'leaveApprove' || a === 'leaveReject' || a === 'leaveMarkExit') {
+  if (a === 'leaveParentCancel') {
+    const x=leaveRows().find(q=>q.id===id);
+    if(user.role!=='parent'||!can(user.role,'leaveCancel')||!x||x.parent!==user.id||x.status!=='pending')return alert('يمكن إلغاء طلبك المعلّق فقط، وبحسب صلاحية الإدارة.');
+    if(!confirm('إلغاء طلب الاستئذان؟ لن يُعاد إرساله تلقائيًا.'))return;
+    x.status='cancelled';x.cancelledAt=Date.now();x.cancelledBy=user.id;save();render();return;
+  } else if (a === 'leaveApprove' || a === 'leaveReject' || a === 'leaveMarkExit') {
     const x=leaveRows().find(q=>q.id===id); if(!x)return;
     if((a==='leaveApprove'||a==='leaveReject')&&!can(user.role,'leaveReview'))return alert('ليست لديك صلاحية مراجعة الاستئذان.');
     if(a==='leaveMarkExit'&&!can(user.role,'leaveExit'))return alert('ليست لديك صلاحية تسجيل الخروج.');
     if(a==='leaveApprove'&&x.status==='pending'){x.status='approved';x.approvedAt=Date.now();x.approvedBy=user.id;}
-    else if(a==='leaveReject'&&x.status==='pending'){const why=prompt('سبب رفض طلب الاستئذان؟','');if(why===null)return;x.status='rejected';x.rejectionReason=why.trim();x.rejectedAt=Date.now();x.rejectedBy=user.id;}
+    else if(a==='leaveReject'&&x.status==='pending'){const why=prompt('سبب رفض طلب الاستئذان؟ (مطلوب)','');if(why===null)return;if(!why.trim())return alert('اكتب سبب الرفض ليصل لولي الأمر.');x.status='rejected';x.rejectionReason=why.trim();x.rejectedAt=Date.now();x.rejectedBy=user.id;state.messages.push({id:uid(),kind:'leaveRejected',parent:x.parent,sid:x.sid,title:'تم رفض طلب الاستئذان',text:`تم رفض طلب الاستئذان للطالب ${stu(x.sid).name}. السبب: ${x.rejectionReason}. لا يُعاد الطلب تلقائيًا؛ أرسل طلبًا جديدًا إذا رغبت.`,t:x.rejectedAt});}
     else if(a==='leaveMarkExit'&&x.status==='approved'){
       x.status='exited';x.exitAt=Date.now();x.exitBy=user.id;
       const dt=new Date(x.exitAt).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'});
       state.messages.push({id:uid(),kind:'leaveNotice',parent:x.parent,sid:x.sid,title:'إشعار مغادرة الطالب',text:`غادر ابنكم ${stu(x.sid).name} المدرسة بتاريخ ${dt}. السبب: ${x.reason}. استلمه: ${x.pickupName} (${x.relation}). نرجو الحرص على المحافظة على الدوام الدراسي.`,t:x.exitAt});
     } else return alert('حالة الطلب لا تسمح بهذا الإجراء.');
+    save();render();return;
   } else if (a === 'leaveExport') {
     if(user.role!=='admin')return;
     const day=riyadhDate(Date.now()), rows=leaveRows().filter(x=>x.status==='exited'&&riyadhDate(x.exitAt)===day).map(x=>[stu(x.sid).name,stu(x.sid).cls,x.reason,x.pickupName,x.relation,new Date(x.exitAt).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}),par(x.parent).name]);
@@ -1819,11 +1951,13 @@ document.addEventListener('change', e => {
     if (u && (u.role === 'teacher' || u.role === 'screen') && can(u.role, 'switchClass')) { u.cls = c.value; if (u.role === 'screen') u.classes = c.value ? [c.value] : []; save(); render(); }
     return;
   }
-  if (a === 'dutyCount' && u?.role === 'admin') { state.dutyRoster=state.dutyRoster||{};const d=state.dutyRoster[c.dataset.day]||{count:0,users:[]};d.count=Math.max(0,Math.min(30,+c.value||0));state.dutyRoster[c.dataset.day]=d;save();render();return; }
-  if (a === 'dutyUsers' && u?.role === 'admin') { state.dutyRoster=state.dutyRoster||{};const d=state.dutyRoster[c.dataset.day]||{count:0,users:[]};d.users=[...c.selectedOptions].map(x=>x.value);state.dutyRoster[c.dataset.day]=d;save();render();return; }
+  if (a === 'userPerm' && u?.role === 'admin') { state.settings.userPermOverrides=state.settings.userPermOverrides||{};state.settings.userPermOverrides[c.dataset.id]=state.settings.userPermOverrides[c.dataset.id]||{};state.settings.userPermOverrides[c.dataset.id][c.dataset.key]=c.checked;save();render();return; }
+  if (a === 'dutyCount' && u?.role === 'admin') { state.dutyRoster=state.dutyRoster||{};const g=c.dataset.group,day=c.dataset.day;state.dutyRoster[g]=state.dutyRoster[g]||{};const d=state.dutyRoster[g][day]||{count:0,users:[]};d.count=Math.max(0,Math.min(30,+c.value||0));state.dutyRoster[g][day]=d;save();render();return; }
+  if (a === 'dutyUsers' && u?.role === 'admin') { state.dutyRoster=state.dutyRoster||{};const g=c.dataset.group,day=c.dataset.day;state.dutyRoster[g]=state.dutyRoster[g]||{};const d=state.dutyRoster[g][day]||{count:0,users:[]};d.users=[...c.selectedOptions].map(x=>x.value);state.dutyRoster[g][day]=d;save();render();return; }
+  if (a === 'dutyLocation' && u?.role === 'admin') { state.dutyRoster=state.dutyRoster||{};const g=c.dataset.group,day=c.dataset.day;state.dutyRoster[g]=state.dutyRoster[g]||{};const d=state.dutyRoster[g][day]||{count:0,users:[]};d.location=c.value.trim();state.dutyRoster[g][day]=d;save();render();return; }
   if (!a || !u || u.role !== 'admin') return;
   if (a === 'alertSetting') { state.settings[c.dataset.key] = c.checked; save(); render(); return; }
-  if (a === 'commSetting') { const k = c.dataset.key; state.settings[k] = ['quickMessages','broadcastEnabled','delayNoticesEnabled','reminderEnabled'].includes(k) ? c.checked : c.value; save(); render(); return; }
+  if (a === 'commSetting') { const k = c.dataset.key; state.settings[k] = ['quickMessages','broadcastEnabled','delayNoticesEnabled','reminderEnabled','dutyAutoEnabled'].includes(k) ? c.checked : c.value; save(); render(); return; }
   if (a === 'sndSet') {
     const k = c.dataset.key; let val = c.value;
     if (['volume', 'voiceRate', 'voicePitch', 'voiceRepeat'].includes(k)) val = parseFloat(val);
@@ -1845,5 +1979,7 @@ render(true);
 startSupabase();
 setTimeout(prayerScheduleTick,2500);
 setInterval(prayerScheduleTick,30000);
+setTimeout(maybeDutyMessages,4000);
+setInterval(maybeDutyMessages,60000);
 startSlides();
 

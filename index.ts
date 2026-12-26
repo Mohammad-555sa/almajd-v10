@@ -211,7 +211,8 @@ const userHandler = withSupabase({ auth: "user" }, async (req, ctx) => {
       const role = String(body.role || "");
       const password = String(body.password || "");
       if (!/^[a-z0-9._-]{3,50}$/.test(username)) return json({ error: "اسم المستخدم يجب أن يتكون من 3 إلى 50 حرفاً إنجليزياً أو رقماً" }, 400);
-      if (!name || !allowedRoles.includes(role)) return json({ error: "الاسم أو الدور غير صحيح" }, 400);
+      const predefinedRoles = ["parent", "teacher", "supervisor", "screen", "counselor", "deputy"];
+      if (!name || !predefinedRoles.includes(role)) return json({ error: "الاسم أو الدور غير صحيح" }, 400);
       if (password.length < 10) return json({ error: "كلمة المرور يجب ألا تقل عن 10 خانات" }, 400);
       const email = username + "@almajd.local";
       const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -261,7 +262,8 @@ const userHandler = withSupabase({ auth: "user" }, async (req, ctx) => {
       }
       if (Object.prototype.hasOwnProperty.call(body, "role")) {
         const role = String(body.role || "");
-        if (!allowedRoles.includes(role)) return json({ error: "الدور المطلوب غير مسموح" }, 400);
+        const predefinedRoles = ["parent", "teacher", "supervisor", "screen", "counselor", "deputy"];
+        if (!predefinedRoles.includes(role)) return json({ error: "الدور المطلوب غير مسموح" }, 400);
         profileUpdate.role = role;
       }
       const username = Object.prototype.hasOwnProperty.call(body, "username")

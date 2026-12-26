@@ -47,7 +47,9 @@ begin
     raise exception 'Leave request identity cannot be changed';
   end if;
   if new.payload->>'status' is distinct from old.payload->>'status' then
-    if old.payload->>'status'='pending' and new.payload->>'status' in ('approved','rejected') then
+    if private.current_school_role()='parent' and old.payload->>'status'='pending' and new.payload->>'status'='cancelled' then
+      if not private.current_user_has_permission('leaveCancel') or new.payload->>'cancelledBy' is distinct from (select auth.uid())::text then raise exception 'Parent leave cancellation permission required'; end if;
+    elsif old.payload->>'status'='pending' and new.payload->>'status' in ('approved','rejected') then
       if not private.current_user_has_permission('leaveReview') then raise exception 'Leave review permission required'; end if;
     elsif old.payload->>'status'='approved' and new.payload->>'status'='exited' then
       if not private.current_user_has_permission('leaveExit') then raise exception 'Leave exit permission required'; end if;
@@ -62,6 +64,11 @@ drop trigger if exists validate_leave_request_update on public.school_data;
 create trigger validate_leave_request_update before update on public.school_data
 for each row execute function private.validate_leave_request_update();
 
+-- Enable the parent cancellation permission for existing school settings, if present.
+update public.school_data
+set payload = jsonb_set(coalesce(payload,'{}'::jsonb), '{perms,parent,leaveCancel}', 'true'::jsonb, true)
+where id='settings:main' and record_type='settings';
+
 -- Limit visibility of leave-request records to the assigned leave permissions,
 -- while preserving the existing parent, class, and supervisor scopes.
 create or replace function private.can_access_school_data(p_type text, p_parent uuid, p_class text, p_record_id text)
@@ -69,6 +76,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select case
     when (select auth.uid()) is null then false
     when private.is_school_admin() then true
+    when p_type = 'settings' and p_record_id = 'settings:permissions' then true
     when p_type = 'duty_schedule' then private.current_user_has_permission('dutyView')
     when private.current_school_role() = 'parent' then p_parent = (select auth.uid()) or p_type = 'class'
     when private.current_school_role() in ('teacher','screen','counselor','deputy') then
@@ -83,6 +91,40 @@ returns boolean language sql stable security definer set search_path = '' as $$
     else false
   end
 $$;
+
+-- Permit teachers with dutyView to append exactly one end-of-dismissal notice,
+-- without granting them permission to alter the duty roster itself.
+create or replace function private.validate_duty_schedule_update()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare old_msgs jsonb; new_msgs jsonb; allclear_msg jsonb; thanks_msg jsonb;
+begin
+  if private.is_school_admin() then return new; end if;
+  old_msgs := coalesce(old.payload->'messages','[]'::jsonb);
+  new_msgs := coalesce(new.payload->'messages','[]'::jsonb);
+  allclear_msg := new_msgs -> (jsonb_array_length(new_msgs)-2);
+  thanks_msg := new_msgs -> (jsonb_array_length(new_msgs)-1);
+  if private.current_school_role() <> 'teacher'
+    or not private.current_user_has_permission('dutyView')
+    or (old.payload - 'messages') is distinct from (new.payload - 'messages')
+    or jsonb_array_length(new_msgs) <> jsonb_array_length(old_msgs)+2
+    or coalesce(allclear_msg->>'kind','') <> 'allClear'
+    or allclear_msg->>'from' is distinct from (select auth.uid())::text
+    or coalesce(thanks_msg->>'kind','') <> 'dutyNotice'
+    or thanks_msg->>'from' is distinct from (select auth.uid())::text then
+    raise exception 'Only a teacher with dutyView may append the all-clear and thanks messages';
+  end if;
+  return new;
+end
+$$;
+drop trigger if exists validate_duty_schedule_update on public.school_data;
+create trigger validate_duty_schedule_update before update on public.school_data
+for each row when (old.record_type='duty_schedule' and old.id='main')
+execute function private.validate_duty_schedule_update();
+
+drop policy if exists "duty staff append all-clear notice" on public.school_data;
+create policy "duty staff append all-clear notice" on public.school_data for update to authenticated
+using (record_type='duty_schedule' and id='main' and private.current_user_has_permission('dutyView'))
+with check (record_type='duty_schedule' and id='main' and private.current_user_has_permission('dutyView'));
 
 -- Keep the existing scoped operations policies, adding the role permissions for leave records.
 drop policy if exists "staff insert scoped operations" on public.school_data;
@@ -116,4 +158,17 @@ with check (
   and record_type in ('request','pending','message','delay_notice')
   and parent_id = (select auth.uid())
   and (record_type <> 'message' or coalesce(payload->>'kind','') <> 'leaveRequest' or private.current_user_has_permission('leaveCreate'))
+);
+
+drop policy if exists "parents cancel own pending leave request" on public.school_data;
+create policy "parents cancel own pending leave request" on public.school_data for update to authenticated
+using (
+  private.current_school_role()='parent' and record_type='message' and payload->>'kind'='leaveRequest'
+  and payload->>'status'='pending' and parent_id=(select auth.uid())
+  and private.current_user_has_permission('leaveCancel')
+)
+with check (
+  private.current_school_role()='parent' and record_type='message' and payload->>'kind'='leaveRequest'
+  and payload->>'status'='cancelled' and parent_id=(select auth.uid())
+  and private.current_user_has_permission('leaveCancel')
 );
